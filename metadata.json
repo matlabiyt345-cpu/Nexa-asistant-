@@ -1,0 +1,6 @@
+{
+  "name": "Nexa AI Assistant",
+  "description": "A minimalist, futuristic, real-time voice-to-voice AI assistant with dynamic emotive states.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
