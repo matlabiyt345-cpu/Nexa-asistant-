@@ -55,32 +55,7 @@ export default function App() {
   // Track tool executions triggered by Zoya
   const [toolExecs, setToolExecs] = useState<ToolExecution[]>([]);
 
-  // System Deck states triggered via execute_action
-  const [flashlight, setFlashlight] = useState<"on" | "off">("off");
-  const [volume, setVolume] = useState<number>(50); // percentage 0-100
-  const [brightness, setBrightness] = useState<number>(75); // percentage 0-100
-  const [reminders, setReminders] = useState<string[]>([
-    "Sassy Hint: Mujhe brightness badhane ko bolo!",
-    "Chai Break: Remind yourself to stay cool."
-  ]);
-  const [activeApp, setActiveApp] = useState<string | null>(null);
-  const [powerMenuOpen, setPowerMenuOpen] = useState<boolean>(false);
-  const [screenLocked, setScreenLocked] = useState<boolean>(false);
-  const [wifi, setWifi] = useState<boolean>(true);
-  const [bluetooth, setBluetooth] = useState<boolean>(false);
-  const [mobileData, setMobileData] = useState<boolean>(true);
-  const [hotspot, setHotspot] = useState<boolean>(false);
-  const [airplaneMode, setAirplaneMode] = useState<boolean>(false);
-  const [activeCall, setActiveCall] = useState<{ active: boolean; recipient: string; type: string } | null>(null);
-  const [activeMessage, setActiveMessage] = useState<{ active: boolean; recipient: string; type: string; content: string } | null>(null);
-  const [activeMap, setActiveMap] = useState<{ active: boolean; query: string; type: string } | null>(null);
-  const [systemInfo, setSystemInfo] = useState<{ active: boolean; type: string } | null>(null);
-  const [musicPlaying, setMusicPlaying] = useState<boolean>(false);
   const [lastActionJson, setLastActionJson] = useState<string>('{"action": "standby"}');
-  const [passwordInput, setPasswordInput] = useState<string>("");
-  const [lockErrorMessage, setLockErrorMessage] = useState<string>("");
-  const [showLogs, setShowLogs] = useState<boolean>(true);
-  const [activeCenterTab, setActiveCenterTab] = useState<"deck" | "logs">("deck");
 
   // PWA standalone check and installation states
   const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
@@ -90,108 +65,9 @@ export default function App() {
   // Central System Actions controller to update states consistently
   const handleLocalSystemAction = (action: string, value: string, type: string, recipient: string, content: string) => {
     switch (action) {
-      case "go_home":
-        setActiveApp(null);
-        setActiveCall(null);
-        setActiveMessage(null);
-        setActiveMap(null);
-        setSystemInfo(null);
-        setScreenLocked(false);
-        setPowerMenuOpen(false);
-        break;
-
-      case "flashlight_toggle":
-        const targetFlash = value === "off" ? "off" : "on";
-        setFlashlight(targetFlash);
-        setHologram({
-          color: targetFlash === "on" ? "Solar Yellow" : "Electric Cyan",
-          scanType: targetFlash === "on" ? "Vortex Wave" : "Ripple Scan"
-        });
-        break;
-
-      case "camera_action":
-        setActiveApp("camera");
-        break;
-
-      case "volume_control":
-        let newVol = volume;
-        if (value === "increase") {
-          newVol = Math.min(100, volume + 15);
-        } else if (value === "decrease") {
-          newVol = Math.max(0, volume - 15);
-        } else if (value === "mute") {
-          newVol = 0;
-        } else if (value === "max") {
-          newVol = 100;
-        } else if (value === "min") {
-          newVol = 10;
-        } else if (typeof value === "string" && !isNaN(parseInt(value))) {
-          newVol = parseInt(value);
-        }
-        setVolume(newVol);
-        break;
-
-      case "brightness_control":
-        let newBrt = brightness;
-        if (value === "max") {
-          newBrt = 100;
-        } else if (value === "min") {
-          newBrt = 15;
-        } else if (value === "auto_on") {
-          newBrt = 60;
-        } else if (typeof value === "string" && !isNaN(parseInt(value))) {
-          newBrt = parseInt(value);
-        }
-        setBrightness(newBrt);
-        break;
-
-      case "set_reminder":
-        if (value) {
-          setReminders((prev) => [value, ...prev]);
-        }
-        break;
-
-      case "get_info":
-        setSystemInfo({ active: true, type: value || "battery" });
-        break;
-
-      case "send_message":
-        setActiveMessage({ active: true, recipient: recipient || "Papa", type: type || "whatsapp", content: content || "Hey, kaise ho?" });
-        break;
-
-      case "call_action":
-        setActiveCall({ active: true, recipient: recipient || "Sweetheart", type: type || "whatsapp_video" });
-        break;
-
-      case "map_action":
-        setActiveMap({ active: true, query: value || "Connaught Place, New Delhi", type: "search" });
-        break;
-
-      case "network_toggle":
-        if (value === "wifi") setWifi((prev) => !prev);
-        else if (value === "bluetooth") setBluetooth((prev) => !prev);
-        else if (value === "data") setMobileData((prev) => !prev);
-        else if (value === "hotspot") setHotspot((prev) => !prev);
-        else if (value === "airplane_mode") setAirplaneMode((prev) => !prev);
-        break;
-
-      case "system_power":
-        if (value === "lock_screen") {
-          setScreenLocked(true);
-        } else if (value === "power_menu") {
-          setPowerMenuOpen(true);
-        }
-        break;
-
-      case "music_control":
-        const playState = value === "play_spotify" || value === "resume_playback";
-        setMusicPlaying(playState);
-        break;
-
       case "error":
         setHologram({ color: "Deep Red", scanType: "Matrix Shift" });
         break;
-
       default:
         break;
     }
@@ -537,12 +413,13 @@ export default function App() {
           else if (msg.type === "toolCall") {
             const timestamp = new Date().toLocaleTimeString();
             const logId = Math.random().toString(36).substring(7);
+            const toolArgs = msg.args || {};
 
             // Record execution start
             const newExec: ToolExecution = {
               id: logId,
               name: msg.name,
-              args: msg.args,
+              args: toolArgs,
               executedAt: timestamp,
               status: "pending",
             };
@@ -554,11 +431,13 @@ export default function App() {
             let responsePayload: any = {};
             try {
               if (msg.name === "openWebsite") {
-                const targetUrl = msg.args.url;
-                const siteName = msg.args.siteName || "designated page";
+                const targetUrl = toolArgs.url || "";
+                const siteName = toolArgs.siteName || "designated page";
                 
                 // Open new tab (safeguard inside browser focus contexts)
-                window.open(targetUrl, "_blank");
+                if (targetUrl) {
+                  window.open(targetUrl, "_blank");
+                }
 
                 responsePayload = {
                   success: true,
@@ -582,8 +461,8 @@ export default function App() {
               } 
               
               else if (msg.name === "generateHologram") {
-                const requestedColor = msg.args.color;
-                const requestedScan = msg.args.scanType;
+                const requestedColor = toolArgs.color || "Electric Cyan";
+                const requestedScan = toolArgs.scanType || "Ripple Scan";
 
                 // Dynamically update the Avatar's active color/scan style
                 setHologram({
@@ -612,14 +491,14 @@ export default function App() {
               }
 
               else if (msg.name === "execute_action") {
-                const actionName = msg.args.action;
-                const actionValue = msg.args.value || "";
-                const actionType = msg.args.type || "";
-                const actRecipient = msg.args.recipient || "";
-                const actContent = msg.args.content || "";
+                const actionName = toolArgs.action || "error";
+                const actionValue = toolArgs.value || "";
+                const actionType = toolArgs.type || "";
+                const actRecipient = toolArgs.recipient || "";
+                const actContent = toolArgs.content || "";
 
                 // Feed the action JSON to logs
-                setLastActionJson(JSON.stringify(msg.args));
+                setLastActionJson(JSON.stringify(toolArgs));
 
                 // Process Action updates
                 handleLocalSystemAction(actionName, actionValue, actionType, actRecipient, actContent);
@@ -627,7 +506,7 @@ export default function App() {
                 responsePayload = {
                   success: actionName !== "error",
                   result: actionName === "error" 
-                    ? `System block: ${msg.args.message || "Action restricted under policy controls."}`
+                    ? `System block: ${toolArgs.message || "Action restricted under policy controls."}`
                     : `System intent '${actionName}' executed successfully with parameter '${actionValue}'.`
                 };
 
@@ -644,7 +523,7 @@ export default function App() {
                 );
 
                 if (actionName === "error") {
-                  setSubtitle(`[Action Failed]: ${msg.args.message || "Access Restricted"}`);
+                  setSubtitle(`[Action Failed]: ${toolArgs.message || "Access Restricted"}`);
                 } else {
                   setSubtitle(`[Action Executed]: Triggered ${actionName} (${actionValue})`);
                 }
@@ -1113,187 +992,28 @@ export default function App() {
           </div>
         </div>
 
-        {/* Nexa System Center / Structured Logs Tabs */}
+        {/* Nexa System Center / Structured Logs - Pure direct feedback without bloated system controls */}
         <div className="w-full mt-4 border border-zinc-900 bg-zinc-950/40 rounded-xl p-3 relative z-10" id="nexa-control-center-deck">
-          {/* Tab Selector Headers */}
-          <div className="flex items-center gap-1.5 border-b border-zinc-900 pb-2 mb-3 font-mono text-[9px] font-bold">
-            <button
-              onClick={() => setActiveCenterTab("deck")}
-              className={`px-3 py-1 rounded transition-colors text-xs flex items-center gap-1 cursor-pointer ${
-                activeCenterTab === "deck" 
-                  ? "bg-cyan-500/10 text-cyan-400 border border-cyan-500/20 shadow-[0_0_8px_rgba(6,182,212,0.15)]" 
-                  : "text-zinc-500 hover:text-zinc-300 border border-transparent"
-              }`}
-            >
-              <Sliders className="w-3.5 h-3.5" /> SYSTEM DECK
-            </button>
-            <button
-              onClick={() => setActiveCenterTab("logs")}
-              className={`px-3 py-1 rounded transition-colors text-xs flex items-center gap-1 cursor-pointer ${
-                activeCenterTab === "logs" 
-                  ? "bg-green-500/10 text-green-400 border border-green-500/20 shadow-[0_0_8px_rgba(34,197,94,0.15)]" 
-                  : "text-zinc-500 hover:text-zinc-300 border border-transparent"
-              }`}
-            >
-              <Database className="w-3.5 h-3.5" /> ACTION LOGS (JSON)
-            </button>
+          <div className="flex items-center gap-1.5 border-b border-zinc-900 pb-2 mb-3 font-mono text-[10px] font-bold text-cyan-400">
+            <Database className="w-3.5 h-3.5 animate-pulse" /> NEXA COGNITIVE CORE LOGS
           </div>
 
-          <AnimatePresence mode="wait">
-            {activeCenterTab === "deck" ? (
-              <motion.div
-                key="deck-tab"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-3 font-mono"
-              >
-                {/* Sliders for Volume & Brightness */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div className="bg-zinc-900/30 p-2 rounded-lg border border-zinc-900/60 text-xs">
-                    <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
-                      <span className="flex items-center gap-1"><Volume2 className="w-3.5 h-3.5" /> VOLUME</span>
-                      <span>{volume}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="0"
-                      max="100"
-                      value={volume}
-                      onChange={(e) => setVolume(parseInt(e.target.value))}
-                      className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                    />
-                  </div>
-                  <div className="bg-zinc-900/30 p-2 rounded-lg border border-zinc-900/60 text-xs">
-                    <div className="flex items-center justify-between text-[11px] text-zinc-400 mb-1">
-                      <span className="flex items-center gap-1"><Lightbulb className="w-3.5 h-3.5" /> BRIGHTNESS</span>
-                      <span>{brightness}%</span>
-                    </div>
-                    <input
-                      type="range"
-                      min="10"
-                      max="100"
-                      value={brightness}
-                      onChange={(e) => setBrightness(parseInt(e.target.value))}
-                      className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-yellow-500"
-                    />
-                  </div>
-                </div>
+          <div className="space-y-3 font-mono">
+            {/* Last Raw JSON Statement log */}
+            <div className="bg-black border border-zinc-900 p-2.5 rounded-lg text-xs leading-relaxed space-y-1 flex flex-col">
+              <span className="text-[8px] text-emerald-500 font-bold">LAST INTERPRETED USER INTENT ACTION JSON:</span>
+              <pre className="text-[9.5px] text-zinc-400 font-bold select-all overflow-x-auto break-all font-mono leading-none py-1 bg-zinc-950 px-2 rounded">
+                {lastActionJson}
+              </pre>
+            </div>
 
-                {/* Connectivity Toggles Grid */}
-                <div className="grid grid-cols-3 gap-2 text-[10px]">
-                  <button
-                    onClick={() => {
-                      setWifi(!wifi);
-                      setSubtitle(`Wi-Fi has been successfully toggled ${!wifi ? "ON" : "OFF"}!`);
-                    }}
-                    className={`py-1.5 px-2 rounded-lg border text-center transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                      wifi 
-                        ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-400 font-semibold" 
-                        : "bg-zinc-900/10 border-zinc-900 text-zinc-500"
-                    }`}
-                  >
-                    <Wifi className="w-3 h-3" /> Wifi
-                  </button>
-                  <button
-                    onClick={() => {
-                      setBluetooth(!bluetooth);
-                      setSubtitle(`Bluetooth telemetry has been successfully toggled ${!bluetooth ? "ON" : "OFF"}.`);
-                    }}
-                    className={`py-1.5 px-2 rounded-lg border text-center transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                      bluetooth 
-                        ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-400 font-semibold" 
-                        : "bg-zinc-900/10 border-zinc-900 text-zinc-500"
-                    }`}
-                  >
-                    <Bluetooth className="w-3 h-3" /> Bluetooth
-                  </button>
-                  <button
-                    onClick={() => {
-                      setMobileData(!mobileData);
-                      setSubtitle(`Mobile Broadband is now configured ${!mobileData ? "ON" : "OFF"}.`);
-                    }}
-                    className={`py-1.5 px-2 rounded-lg border text-center transition-all flex items-center justify-center gap-1 cursor-pointer ${
-                      mobileData 
-                        ? "bg-cyan-500/15 border-cyan-500/40 text-cyan-400 font-semibold" 
-                        : "bg-zinc-900/10 border-zinc-900 text-zinc-500"
-                    }`}
-                  >
-                    <Activity className="w-3 h-3" /> Data
-                  </button>
-                </div>
-
-                {/* Spotify LoFi Audio tape deck widget */}
-                <div className="bg-black/80 border border-zinc-900/80 rounded-xl p-3 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className={`w-8 h-8 rounded-full bg-yellow-500/10 flex items-center justify-center border border-yellow-500/20 text-yellow-400 ${musicPlaying ? "animate-spin" : ""}`}>
-                      <Music className="w-4 h-4" />
-                    </div>
-                    <div className="max-w-[160px]">
-                      <span className="text-[8px] text-zinc-500 block font-bold">SPOTIFY MEDIA PLAYER</span>
-                      <span className="text-[10px] text-zinc-300 font-semibold truncate block">
-                        {musicPlaying ? "Nexa Beats - Cyber Drive" : "Playback Resumed - Stopped"}
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => {
-                      setMusicPlaying(!musicPlaying);
-                      setSubtitle(musicPlaying ? "LoFi music stopped." : "Nexa Spotify LoFi beats started!");
-                    }}
-                    className={`text-[9px] px-2.5 py-1 rounded-md uppercase font-bold border cursor-pointer transition-all ${
-                      musicPlaying 
-                        ? "bg-yellow-500 text-black border-transparent" 
-                        : "bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-white"
-                    }`}
-                  >
-                    {musicPlaying ? "PAUSE" : "PLAY"}
-                  </button>
-                </div>
-
-                {/* Custom Sassy reminders catalog */}
-                <div className="bg-zinc-900/10 border border-zinc-900/60 p-2.5 rounded-lg space-y-1.5">
-                  <div className="flex items-center justify-between border-b border-zinc-900/80 pb-1 text-[9.5px]">
-                    <span className="text-zinc-400 font-bold flex items-center gap-1 uppercase"><List className="w-3.5 h-3.5" /> Scheduled Reminders ({reminders.length})</span>
-                    <button onClick={() => setReminders([])} className="text-[8px] text-zinc-600 hover:text-rose-500 tracking-wider">CLEAR ALL</button>
-                  </div>
-                  <div className="space-y-1 max-h-[50px] overflow-y-auto pr-1">
-                    {reminders.map((rem, i) => (
-                      <div key={i} className="text-[9px] text-zinc-500 flex items-center gap-1.5 bg-zinc-950/40 p-1.5 rounded">
-                        <span className="w-1.5 h-1.5 rounded-full bg-cyan-500" />
-                        <span className="truncate">{rem}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="logs-tab"
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -10 }}
-                transition={{ duration: 0.15 }}
-                className="space-y-3 font-mono"
-              >
-                {/* Last Raw JSON Statement log */}
-                <div className="bg-black border border-zinc-900 p-2.5 rounded-lg text-xs leading-relaxed space-y-1 flex flex-col">
-                  <span className="text-[8px] text-emerald-500 font-bold">LAST INTERPRETED USER INTENT ACTION JSON:</span>
-                  <pre className="text-[9.5px] text-zinc-400 font-bold select-all overflow-x-auto break-all font-mono leading-none py-1 bg-zinc-950 px-2 rounded">
-                    {lastActionJson}
-                  </pre>
-                </div>
-
-                {/* TechConsole diagnostics component view */}
-                <TechConsole
-                  toolExecs={toolExecs}
-                  onClearLogs={() => setToolExecs([])}
-                  status={status}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
+            {/* TechConsole diagnostics component view */}
+            <TechConsole
+              toolExecs={toolExecs}
+              onClearLogs={() => setToolExecs([])}
+              status={status}
+            />
+          </div>
         </div>
 
         {/* Suggested Starters quick actions rendered directly in the central flow bottom block */}
@@ -1305,366 +1025,7 @@ export default function App() {
           />
         </div>
 
-        {/* ======================================================== */}
-        {/* INTERACTIVE SIMULATED DEVICE OVERLAYS */}
-        {/* ======================================================== */}
 
-        {/* LOCK SCREEN OVERLAY */}
-        <AnimatePresence>
-          {screenLocked && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-zinc-950/98 backdrop-blur-2xl z-50 flex flex-col items-center justify-center p-6"
-              id="system-lock-screen"
-            >
-              <div className="max-w-xs w-full text-center space-y-6">
-                <div className="space-y-2">
-                  <Clock className="w-10 h-10 text-cyan-400 mx-auto animate-pulse" />
-                  <h2 className="text-2xl font-semibold tracking-widest text-white uppercase font-mono">SYSTEM SECURED</h2>
-                  <p className="text-[10px] text-zinc-500 font-mono">[ PASSWORD ENCRYPTED BY NEXA ]</p>
-                </div>
-
-                <div className="bg-black/60 border border-zinc-900 rounded-xl p-4 space-y-3">
-                  <div className="text-[10px] font-mono text-zinc-400 flex items-center justify-between">
-                    <span>KEYPAD STANDBY:</span>
-                    <span className="text-rose-500 animate-pulse">LOCKED</span>
-                  </div>
-                  <input
-                    type="password"
-                    placeholder="ENTER PIN (Hint: 1234)"
-                    value={passwordInput}
-                    onChange={(e) => {
-                      setPasswordInput(e.target.value);
-                      setLockErrorMessage("");
-                    }}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded px-3 py-2 text-center text-white font-mono placeholder-zinc-700 focus:outline-none focus:border-cyan-500 transition-colors"
-                  />
-                  {lockErrorMessage && (
-                    <p className="text-[9px] text-rose-500 font-mono animate-bounce">{lockErrorMessage}</p>
-                  )}
-                  <button
-                    onClick={() => {
-                      if (passwordInput === "1234" || passwordInput.toLowerCase() === "unlock") {
-                        setScreenLocked(false);
-                        setPasswordInput("");
-                        setSubtitle("System unlocked! Sassy style reinstated.");
-                      } else {
-                        setLockErrorMessage("ACCESS DENIED: PIN INCORRECT");
-                        setPasswordInput("");
-                      }
-                    }}
-                    className="w-full py-2 bg-gradient-to-r from-cyan-500 to-blue-600 rounded text-xs font-bold text-black uppercase font-mono hover:opacity-90 active:scale-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Unlock className="w-3.5 h-3.5" /> DECRYPT SYSTEM SCREEN
-                  </button>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* POWER MENU OVERLAY */}
-        <AnimatePresence>
-          {powerMenuOpen && (
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-black/80 backdrop-blur-md z-40 flex items-center justify-center p-6"
-            >
-              <motion.div
-                initial={{ scale: 0.95 }}
-                animate={{ scale: 1 }}
-                exit={{ scale: 0.95 }}
-                className="max-w-sm w-full bg-zinc-950 border border-zinc-900 rounded-2xl p-5 shadow-2xl relative overflow-hidden"
-              >
-                <div className="flex items-center gap-2 mb-4 border-b border-zinc-900 pb-3 font-mono">
-                  <Power className="w-4 h-4 text-rose-500" />
-                  <span className="text-xs font-bold uppercase tracking-wider text-white font-mono">Power Options Menu</span>
-                </div>
-                <p className="text-[10px] text-zinc-500 leading-relaxed font-mono mb-5">
-                  Choose a physical action boundary. Standard operations might affect active socket connections.
-                </p>
-                <div className="grid grid-cols-2 gap-3 font-mono">
-                  <button
-                    onClick={() => {
-                      setPowerMenuOpen(false);
-                      disconnectNexa();
-                      setToolExecs([]);
-                      setSubtitle("System rebooted! All registers cleared.");
-                    }}
-                    className="p-3 bg-zinc-900 border border-zinc-800 hover:border-cyan-500/50 rounded-lg text-center cursor-pointer hover:bg-zinc-900/80 transition-all font-mono"
-                  >
-                    <RotateCcw className="w-4 h-4 text-cyan-400 mx-auto mb-1.5" />
-                    <span className="text-[9px] font-bold text-zinc-300 block">REBOOT REGISTER</span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      setPowerMenuOpen(false);
-                      setScreenLocked(true);
-                    }}
-                    className="p-3 bg-zinc-900 border border-zinc-800 hover:border-yellow-500/50 rounded-lg text-center cursor-pointer hover:bg-zinc-900/80 transition-all font-mono"
-                  >
-                    <Lock className="w-4 h-4 text-yellow-400 mx-auto mb-1.5" />
-                    <span className="text-[9px] font-bold text-zinc-300 block">LOCK CORE</span>
-                  </button>
-                </div>
-                <button
-                  onClick={() => setPowerMenuOpen(false)}
-                  className="w-full mt-4 py-2 bg-zinc-950 border border-zinc-900 hover:bg-zinc-900 text-[10px] text-zinc-500 hover:text-white uppercase font-mono rounded-lg transition-colors cursor-pointer"
-                >
-                  DISMISS POWER INTENTS
-                </button>
-              </motion.div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* CALL DIALOG MODAL */}
-        <AnimatePresence>
-          {activeCall && activeCall.active && (
-            <motion.div
-              initial={{ opacity: 0, y: 30 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 30 }}
-              className="absolute bottom-4 inset-x-4 max-w-sm mx-auto bg-zinc-950 border border-zinc-900 rounded-2xl p-5 shadow-2xl backdrop-blur-xl z-45 font-mono"
-            >
-              <div className="flex flex-col items-center justify-center text-center space-y-4">
-                <div className="relative">
-                  <div className="w-14 h-14 rounded-full bg-emerald-500/10 flex items-center justify-center border border-emerald-500/20 animate-pulse">
-                    <Phone className="w-6 h-6 text-emerald-400" />
-                  </div>
-                  {/* Pulsing ring */}
-                  <div className="absolute inset-0 rounded-full border border-emerald-500/40 animate-ping opacity-40 scale-125" />
-                </div>
-
-                <div className="space-y-1">
-                  <span className="text-[8px] tracking-widest text-emerald-500 font-bold uppercase block">
-                    {activeCall.type.replace("_", " ")} SESSION
-                  </span>
-                  <h3 className="text-base font-bold text-zinc-200">{activeCall.recipient}</h3>
-                  <span className="text-[9px] text-zinc-500 block animate-pulse">CONNECTING SECURE TELEPHONY...</span>
-                </div>
-
-                <button
-                  onClick={() => {
-                    setActiveCall(null);
-                    setSubtitle(`Call hung up with ${activeCall.recipient}. Sassy core back on duty.`);
-                  }}
-                  className="px-5 py-2 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg uppercase text-[9px] flex items-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <Phone className="w-3.5 h-3.5 rotate-[135deg]" /> END TRANSMISSION
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* MESSAGE COMPOSER MODAL */}
-        <AnimatePresence>
-          {activeMessage && activeMessage.active && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="absolute inset-x-4 max-w-sm mx-auto self-center bg-zinc-950 border border-zinc-900 rounded-2xl p-4 shadow-2xl backdrop-blur-xl z-45 font-mono"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-zinc-900 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <MessageSquare className="w-4 h-4 text-green-400" />
-                    <span className="text-[10px] font-bold text-zinc-200 uppercase tracking-wider">
-                      {activeMessage.type} DRAFT OVERLAY
-                    </span>
-                  </div>
-                  <button 
-                    onClick={() => setActiveMessage(null)} 
-                    className="text-[9.5px] text-zinc-600 hover:text-zinc-200"
-                  >
-                    DISCARD
-                  </button>
-                </div>
-
-                <div className="space-y-2 text-xs">
-                  <div className="flex items-center justify-between bg-zinc-900/60 p-2 rounded">
-                    <span className="text-zinc-500 font-semibold">[recipient]</span>
-                    <span className="text-zinc-300 font-bold">{activeMessage.recipient}</span>
-                  </div>
-                  <div className="bg-zinc-900/30 p-2.5 rounded border border-zinc-950 leading-normal text-zinc-300 min-h-[50px] max-h-[80px] overflow-y-auto">
-                    {activeMessage.content}
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => {
-                    setActiveMessage(null);
-                    setSubtitle(`Message sent successfully to ${activeMessage.recipient}! Packets routed.`);
-                  }}
-                  className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-black font-bold uppercase rounded text-[9px] flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
-                >
-                  <CheckCircle className="w-3.5 h-3.5 text-black" /> DISPATCH NET PACKET
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* MAPS ROUTE SELECTOR */}
-        <AnimatePresence>
-          {activeMap && activeMap.active && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="absolute inset-x-4 max-w-sm mx-auto self-center bg-zinc-950 border border-zinc-900 rounded-2xl p-4 shadow-2xl backdrop-blur-xl z-45 font-mono"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-zinc-900 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <MapPin className="w-4 h-4 text-yellow-400 animate-bounce" />
-                    <span className="text-[10px] font-bold text-zinc-200 uppercase tracking-wider">HOLOGRAPHIC NAVIGATION</span>
-                  </div>
-                  <button 
-                    onClick={() => setActiveMap(null)} 
-                    className="text-[9.5px] text-zinc-600 hover:text-zinc-200"
-                  >
-                    DISMISS
-                  </button>
-                </div>
-
-                <div className="bg-zinc-900/40 p-2 rounded flex flex-col gap-1 text-[9.5px]">
-                  <span className="text-zinc-500">ROUTING TARGET:</span>
-                  <span className="text-yellow-400 font-bold">{activeMap.query}</span>
-                </div>
-
-                {/* Dynamic mini cyber-grid route visualization */}
-                <div className="h-28 bg-black border border-zinc-900 rounded-xl relative overflow-hidden flex items-center justify-center">
-                  <div className="absolute inset-0 bg-[radial-gradient(#ffffff03_1px,transparent_1px)] [background-size:16px_16px]" />
-                  
-                  {/* Animated Route Line */}
-                  <svg className="absolute inset-0 w-full h-full" xmlns="http://www.w3.org/2000/svg">
-                    <path 
-                      d="M 40 80 Q 120 20, 180 90 T 280 40" 
-                      fill="none" 
-                      stroke="rgb(234, 179, 8)" 
-                      strokeWidth="2.5" 
-                      strokeDasharray="6, 6" 
-                      className="animate-dash" 
-                      style={{
-                        strokeDashoffset: 100,
-                        animation: "dash 5s linear infinite"
-                      }}
-                    />
-                    {/* Start Locator */}
-                    <circle cx="40" cy="80" r="4.5" fill="rgb(6, 182, 212)" className="animate-ping" />
-                    <circle cx="40" cy="80" r="3" fill="rgb(6, 182, 212)" />
-                    {/* End Locator */}
-                    <circle cx="280" cy="40" r="4.5" fill="rgb(234, 179, 8)" className="animate-ping" />
-                    <circle cx="280" cy="40" r="3" fill="rgb(234, 179, 8)" />
-                  </svg>
-                  
-                  <span className="absolute bottom-2 left-2 text-[8px] text-zinc-600">[ GRID LAT-34.9 LON-118.2 ]</span>
-                  <span className="absolute top-2 right-2 text-[8px] text-emerald-400 animate-pulse">LOCATED BY NEXA GPS</span>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* SYSTEM TELEMETRY INFO OVERLAY */}
-        <AnimatePresence>
-          {systemInfo && systemInfo.active && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="absolute inset-x-4 max-w-sm mx-auto self-center bg-zinc-950 border border-zinc-900 rounded-2xl p-4 shadow-2xl backdrop-blur-xl z-45 font-mono"
-            >
-              <div className="space-y-3">
-                <div className="flex items-center justify-between border-b border-zinc-900 pb-2">
-                  <div className="flex items-center gap-1.5">
-                    <Activity className="w-4 h-4 text-cyan-400" />
-                    <span className="text-[10px] font-bold text-zinc-200 uppercase tracking-wider">DIAGNOSTIC RADAR</span>
-                  </div>
-                  <button 
-                    onClick={() => setSystemInfo(null)} 
-                    className="text-[9.5px] text-zinc-600 hover:text-zinc-200"
-                  >
-                    CLOSE
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs font-mono">
-                  <div className="bg-zinc-900/60 p-2.5 rounded border border-zinc-900/40 flex flex-col gap-1">
-                    <span className="text-[8px] text-zinc-400 font-bold uppercase">Battery System</span>
-                    <span className="text-emerald-400 font-bold flex items-center gap-1 text-[11px]">
-                      <BatteryCharging className="w-3.5 h-3.5 animate-pulse" /> 88% CHARGED
-                    </span>
-                  </div>
-                  <div className="bg-zinc-900/60 p-2.5 rounded border border-zinc-900/40 flex flex-col gap-1">
-                    <span className="text-[8px] text-zinc-400 font-bold uppercase">Temperature core</span>
-                    <span className="text-orange-400 font-bold text-[11px]">36.4°C HEALTHY</span>
-                  </div>
-                  <div className="bg-zinc-900/60 p-2.5 rounded border border-zinc-900/40 flex flex-col gap-1">
-                    <span className="text-[8px] text-zinc-400 font-bold uppercase">Network ping</span>
-                    <span className="text-cyan-400 font-bold animate-pulse text-[11px]">4ms CONNECTED</span>
-                  </div>
-                  <div className="bg-zinc-900/60 p-2.5 rounded border border-zinc-900/40 flex flex-col gap-1">
-                    <span className="text-[8px] text-zinc-400 font-bold uppercase">Weather locale</span>
-                    <span className="text-yellow-400 font-bold text-[11px]">Sunny, 31°C</span>
-                  </div>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* CAMERA PREVIEW DIALOG */}
-        <AnimatePresence>
-          {activeApp === "camera" && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="absolute inset-4 bg-black border-2 border-zinc-900 rounded-3xl overflow-hidden z-45 flex flex-col justify-between font-mono p-4"
-            >
-              <div className="flex items-center justify-between text-[10px] text-zinc-400 bg-black/60 p-2 rounded-xl border border-zinc-900 backdrop-blur-md">
-                <span className="text-emerald-400 animate-pulse flex items-center gap-1">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" /> CAMERA ACTIVE
-                </span>
-                <button 
-                  onClick={() => setActiveApp(null)} 
-                  className="text-zinc-500 hover:text-white uppercase font-bold text-[9px]"
-                >
-                  CLOSE FIELD
-                </button>
-              </div>
-
-              <div className="flex-1 flex items-center justify-center relative">
-                {/* Futuristic focus square */}
-                <div className="w-32 h-32 border-2 border-dashed border-cyan-500/40 rounded flex items-center justify-center animate-pulse">
-                  <div className="w-2 h-2 rounded-full bg-cyan-400" />
-                </div>
-                <div className="absolute top-2 left-2 text-[8px] text-zinc-600">F/1.8 • ISO 100 • 4K 60FPS</div>
-              </div>
-
-              <div className="flex items-center justify-between bg-black/60 p-2 rounded-xl border border-zinc-900 backdrop-blur-md">
-                <span className="text-[8px] text-zinc-500 tracking-wider">LENS SIMULATORY OVERLAY</span>
-                <button
-                  onClick={() => {
-                    setSubtitle("[Shutter Button]: Captured gorgeous photo frame! Packet stored.");
-                    setActiveApp(null);
-                  }}
-                  className="px-4 py-1.5 bg-cyan-500 hover:bg-cyan-600 text-black text-[9px] font-bold rounded-lg uppercase tracking-wider transition-colors cursor-pointer"
-                >
-                  CLICK LENS
-                </button>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
 
       </main>
 
